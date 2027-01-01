@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --st-bg: #0f1115;
+  --st-panel: #151820;
+  --st-well: #1c202b;
+  --st-line: #262c3a;
+  --st-text: #edf1f5;
+  --st-muted: #96a2b4;
+  --st-accent: #2dd4bf;
+  --st-ok: #34d399;
+  --st-warn: #fbbf24;
+  --st-err: #f87171;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: var(--st-bg);
+  color: var(--st-text);
+  font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle dark scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #2c3445;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3d485f;
+}
+
+/* Clean custom range input inside Studio controls */
+input[type="range"].studio-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: #262c3a;
+  outline: none;
+  cursor: pointer;
+}
+input[type="range"].studio-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--st-accent);
+  border: 2px solid #0f1115;
+  box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.35);
+  transition: transform 90ms ease;
+}
+input[type="range"].studio-range::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+/* Checkerboard preview swatch helper */
+.bg-checker {
+  background-image:
+    linear-gradient(45deg, #222733 25%, transparent 25%),
+    linear-gradient(-45deg, #222733 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #222733 75%),
+    linear-gradient(-45deg, transparent 75%, #222733 75%);
+  background-size: 12px 12px;
+  background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+}
