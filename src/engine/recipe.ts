@@ -18,10 +18,10 @@ export type SurfaceMood = 'obsidian' | 'slate' | 'midnight' | 'forest' | 'vellum
 
 export type BorderStyle = 'hairline' | 'double-rim' | 'beveled' | 'flat';
 export type ShadowDepth = 'none' | 'soft' | 'deep';
-export type OrnamentStyle = 'none' | 'precision-ticks' | 'filigree-brackets' | 'rivets' | 'cut-corners';
+export type OrnamentStyle = 'none' | 'precision-ticks' | 'filigree-brackets' | 'rivets' | 'cut-corners' | 'custom';
 export type TrackStyle = 'smooth' | 'segmented' | 'ticked' | 'pill';
 export type DialTrack = 'solid' | 'notched';
-export type DialMarker = 'none' | 'diamond' | 'dot';
+export type DialMarker = 'none' | 'diamond' | 'dot' | 'custom';
 export type ButtonStyle = 'flat' | 'raised' | 'keycap' | 'plaque';
 export type BackdropPattern = 'grid' | 'topo' | 'brushed' | 'dots' | 'vellum' | 'radial';
 
@@ -160,6 +160,7 @@ export interface ThemeRecipe {
     shadowDepth: ShadowDepth;
     ornament: OrnamentStyle;
     ornamentOpacity: number;
+    customOrnamentAssetId?: string;
   };
   meters: {
     trackStyle: TrackStyle;
@@ -167,6 +168,7 @@ export interface ThemeRecipe {
     dangerPulse: boolean;
     dialTrack: DialTrack;
     dialMarker: DialMarker;
+    customDialMarkerAssetId?: string;
   };
   controls: {
     buttonStyle: ButtonStyle;

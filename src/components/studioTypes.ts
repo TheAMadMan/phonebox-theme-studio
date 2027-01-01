@@ -22,6 +22,7 @@ export interface PreviewQaState {
   showGlass: boolean;
   reducedMotion: boolean;
   showApproval: boolean;
+  showPet: boolean;
   metricLoad: number;
   viewport: PreviewViewport;
 }

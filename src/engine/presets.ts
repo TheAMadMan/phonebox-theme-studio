@@ -1,4 +1,20 @@
-import { ThemeRecipe, cloneRecipe } from './recipe';
+import { generateHarmoniousPalette } from './contrast';
+import {
+  BackdropPattern,
+  BorderStyle,
+  ButtonStyle,
+  BundledFontId,
+  DialMarker,
+  DialTrack,
+  OrnamentStyle,
+  ShadowDepth,
+  SurfaceMood,
+  SynthPresetId,
+  ThemeRecipe,
+  TrackStyle,
+  cloneRecipe,
+  slugifyThemeId,
+} from './recipe';
 
 function baseSounds(preset: ThemeRecipe['sounds']['tap']['preset'], vol = 0.65): ThemeRecipe['sounds'] {
   return {
@@ -674,4 +690,133 @@ export const STARTER_PRESETS: readonly ThemeRecipe[] = [
 
 export function getPresetCopy(index = 0): ThemeRecipe {
   return cloneRecipe(STARTER_PRESETS[index] ?? STARTER_PRESETS[0]);
+}
+
+const SURPRISE_ACCENTS = [
+  { hex: '#2DD4BF', adj: 'Teal' },
+  { hex: '#38BDF8', adj: 'Azure' },
+  { hex: '#60A5FA', adj: 'Cobalt' },
+  { hex: '#F59E0B', adj: 'Amber' },
+  { hex: '#E09145', adj: 'Copper' },
+  { hex: '#E5C158', adj: 'Gilded' },
+  { hex: '#4ADE80', adj: 'Emerald' },
+  { hex: '#A3E635', adj: 'Signal' },
+  { hex: '#FB7185', adj: 'Crimson' },
+  { hex: '#F97316', adj: 'Ember' },
+  { hex: '#818CF8', adj: 'Indigo' },
+  { hex: '#C084FC', adj: 'Orchid' },
+] as const;
+
+const SURPRISE_NOUNS = ['Console', 'Atelier', 'Deck', 'Ledger', 'Forge', 'Station', 'Archive', 'Horizon', 'Terminal', 'Bench'] as const;
+const DARK_MOODS: SurfaceMood[] = ['obsidian', 'slate', 'midnight', 'forest'];
+const LIGHT_MOODS: SurfaceMood[] = ['vellum', 'chalk', 'mist'];
+const BORDERS: BorderStyle[] = ['hairline', 'double-rim', 'beveled', 'flat'];
+const SHADOWS: ShadowDepth[] = ['none', 'soft', 'deep'];
+const ORNAMENTS: OrnamentStyle[] = ['none', 'precision-ticks', 'filigree-brackets', 'rivets', 'cut-corners'];
+const TRACKS: TrackStyle[] = ['smooth', 'segmented', 'ticked', 'pill'];
+const DIAL_TRACKS: DialTrack[] = ['solid', 'notched'];
+const DIAL_MARKERS: DialMarker[] = ['none', 'diamond', 'dot'];
+const BUTTONS: ButtonStyle[] = ['flat', 'raised', 'keycap', 'plaque'];
+const PATTERNS: BackdropPattern[] = ['grid', 'topo', 'brushed', 'dots', 'vellum', 'radial'];
+const DISPLAY_FONTS: Array<BundledFontId | 'system-sans' | 'system-serif'> = ['system-sans', 'system-serif', 'cinzel', 'doto', 'vt323'];
+const MONO_FONTS: Array<BundledFontId | 'system-mono'> = ['share-tech-mono', 'jetbrains-mono', 'vt323'];
+const SYNTH_FAMILIES: SynthPresetId[] = ['mechanical-click', 'soft-wood', 'glass-chime', 'brass-ping', 'retro-blip', 'guild-horn', 'minimal-sine', 'warm-thock'];
+
+function makeRng(seed?: number): () => number {
+  if (seed === undefined) return Math.random;
+  let state = (seed >>> 0) || 1;
+  return () => {
+    state = (1664525 * state + 1013904223) >>> 0;
+    return state / 0x100000000;
+  };
+}
+
+export function generateSurpriseRecipe(
+  currentMeta?: ThemeRecipe['meta'],
+  keepMeta = false,
+  seed?: number,
+): ThemeRecipe {
+  const rnd = makeRng(seed);
+  const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(rnd() * arr.length)];
+
+  const accentPick = pick(SURPRISE_ACCENTS);
+  const noun = pick(SURPRISE_NOUNS);
+  const darkMood = pick(DARK_MOODS);
+  const lightMood = pick(LIGHT_MOODS);
+  const dark = generateHarmoniousPalette(accentPick.hex, darkMood, false);
+  const light = generateHarmoniousPalette(accentPick.hex, lightMood, true);
+  const synth = pick(SYNTH_FAMILIES);
+  const name = `${accentPick.adj} ${noun}`;
+  const radius = [0, 2, 4, 6, 8, 10, 12, 16][Math.floor(rnd() * 8)];
+  const borderStyle = pick(BORDERS);
+  const ornament = pick(ORNAMENTS);
+  const displayFont = pick(DISPLAY_FONTS);
+  const monoFont = pick(MONO_FONTS);
+
+  return {
+    studioVersion: 1,
+    meta:
+      keepMeta && currentMeta
+        ? cloneRecipe({ ...STARTER_PRESETS[0], meta: currentMeta }).meta
+        : {
+            id: slugifyThemeId(name),
+            name,
+            description: `Generated ${darkMood} & ${lightMood} theme with ${accentPick.adj.toLowerCase()} accents.`,
+            version: '1.0.0',
+            author: currentMeta?.author || 'Community Author',
+            license: currentMeta?.license || 'MIT',
+            homepage: '',
+            minPhoneBox: '0.13.11',
+            pagerFadeMs: [0, 120, 180, 220, 260][Math.floor(rnd() * 5)],
+            locales: {},
+          },
+    lightSide: true,
+    lightBase: 'white',
+    palette: { dark, light },
+    cards: {
+      radius,
+      borderStyle,
+      shadowDepth: pick(SHADOWS),
+      ornament,
+      ornamentOpacity: Number((0.6 + rnd() * 0.32).toFixed(2)),
+    },
+    meters: {
+      trackStyle: pick(TRACKS),
+      trackHeight: 8 + Math.floor(rnd() * 5),
+      dangerPulse: rnd() > 0.3,
+      dialTrack: pick(DIAL_TRACKS),
+      dialMarker: pick(DIAL_MARKERS),
+    },
+    controls: {
+      buttonStyle: pick(BUTTONS),
+      pressDepth: 1 + (rnd() > 0.65 ? 1 : 0),
+      activeGlow: rnd() > 0.35,
+    },
+    typography: {
+      displayFont,
+      monoFont,
+      uiFont: 'system-sans',
+      uppercaseHeaders: rnd() > 0.25,
+      headerTracking: Number((0.02 + rnd() * 0.08).toFixed(2)),
+      clockWeight: pick([300, 400, 600, 700] as const),
+    },
+    backdrop: {
+      dark: {
+        kind: 'procedural',
+        pattern: pick(PATTERNS),
+        opacity: Number((0.1 + rnd() * 0.14).toFixed(2)),
+        scale: Number((0.8 + rnd() * 0.7).toFixed(2)),
+        tint: dark.accent,
+      },
+      light: {
+        kind: 'procedural',
+        pattern: pick(['grid', 'dots', 'vellum', 'radial'] as const),
+        opacity: Number((0.1 + rnd() * 0.14).toFixed(2)),
+        scale: Number((0.8 + rnd() * 0.6).toFixed(2)),
+        tint: light.accent,
+      },
+    },
+    sounds: baseSounds(synth, 0.6),
+    advancedCss: { dark: '', light: '' },
+  };
 }

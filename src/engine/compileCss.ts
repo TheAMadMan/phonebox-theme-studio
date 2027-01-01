@@ -832,12 +832,24 @@ export function compileThemePackageFiles(
   if (recipe.cards.ornament === 'filigree-brackets' || recipe.cards.ornament === 'rivets' || recipe.cards.ornament === 'cut-corners') {
     files['images/corner.svg'] = enc.encode(generateCornerOrnamentSvg(recipe.cards.ornament, recipe.palette.dark.accent));
     cornerUrl = 'images/corner.svg';
+  } else if (recipe.cards.ornament === 'custom' && recipe.cards.customOrnamentAssetId) {
+    const a = assets[recipe.cards.customOrnamentAssetId];
+    if (a) {
+      files[a.path] = a.bytes;
+      cornerUrl = a.path;
+    }
   }
 
   let dialMarkerUrl: string | null = null;
   if (recipe.meters.dialMarker === 'diamond' || recipe.meters.dialMarker === 'dot') {
     files['images/dial-marker.svg'] = enc.encode(generateDialMarkerSvg(recipe.meters.dialMarker, recipe.palette.dark.accent));
     dialMarkerUrl = 'images/dial-marker.svg';
+  } else if (recipe.meters.dialMarker === 'custom' && recipe.meters.customDialMarkerAssetId) {
+    const a = assets[recipe.meters.customDialMarkerAssetId];
+    if (a) {
+      files[a.path] = a.bytes;
+      dialMarkerUrl = a.path;
+    }
   }
 
   // Carry over preserved assets from imported external theme packs (images, fonts, licenses, docs).

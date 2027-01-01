@@ -257,10 +257,32 @@ function buildPreviewHtml(page: PreviewPage, qa: PreviewQaState): string {
       </div>`
     : '';
 
+  const petOverlay = qa.showPet
+    ? `<div class="pb-pet-preview" title="Pet overlay preview">
+        <svg viewBox="0 0 64 64" width="58" height="58" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="32" cy="57" rx="16" ry="4" fill="rgba(0,0,0,0.32)"/>
+          <ellipse cx="32" cy="40" rx="19" ry="15" fill="#f3c6c0" stroke="#2c1d1b" stroke-width="2.2"/>
+          <ellipse cx="22" cy="52" rx="4.5" ry="4" fill="#e9b2aa" stroke="#2c1d1b" stroke-width="2"/>
+          <ellipse cx="42" cy="52" rx="4.5" ry="4" fill="#e9b2aa" stroke="#2c1d1b" stroke-width="2"/>
+          <path d="M16 32 L14 21 L24 27 Z" fill="#f3c6c0" stroke="#2c1d1b" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M48 32 L50 21 L40 27 Z" fill="#f3c6c0" stroke="#2c1d1b" stroke-width="2" stroke-linejoin="round"/>
+          <rect x="17" y="42" width="30" height="5" rx="2.5" fill="var(--pb-accent, var(--accent))" stroke="#2c1d1b" stroke-width="1.6"/>
+          <circle cx="32" cy="45" r="3" fill="#fde047" stroke="#2c1d1b" stroke-width="1.4"/>
+          <ellipse cx="32" cy="39" rx="7" ry="4.6" fill="#e69e95" stroke="#2c1d1b" stroke-width="1.8"/>
+          <circle cx="29.5" cy="39" r="1.2" fill="#2c1d1b"/>
+          <circle cx="34.5" cy="39" r="1.2" fill="#2c1d1b"/>
+          <circle cx="23" cy="34" r="2.2" fill="#2c1d1b"/>
+          <circle cx="41" cy="34" r="2.2" fill="#2c1d1b"/>
+          <circle cx="22.3" cy="33.3" r="0.8" fill="#ffffff"/>
+          <circle cx="40.3" cy="33.3" r="0.8" fill="#ffffff"/>
+        </svg>
+      </div>`
+    : '';
+
   const pageIds: PreviewPage[] = ['home', 'system', 'sessions', 'deck', 'extras'];
   const dots = `<div id="dots">${pageIds.map((p) => `<i class="${p === page ? 'on' : ''}"></i>`).join('')}</div>`;
 
-  return `<div class="page">${content}</div>${approval}${dots}`;
+  return `<div class="page">${content}</div>${petOverlay}${approval}${dots}`;
 }
 
 interface FrameInstanceProps {

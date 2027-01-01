@@ -4,7 +4,7 @@ import { zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { compileThemePackageFiles } from '../compileCss';
 import { autoFixContrast, evaluatePaletteContrast, generateHarmoniousPalette } from '../contrast';
-import { STARTER_PRESETS, getPresetCopy } from '../presets';
+import { STARTER_PRESETS, generateSurpriseRecipe, getPresetCopy } from '../presets';
 import { SOUND_SLOTS } from '../recipe';
 import { SYNTH_PRESETS, synthesizeSlotWav } from '../soundSynth';
 import { lintCssText, validateThemePackage } from '../validatePackage';
@@ -291,5 +291,61 @@ describe('External multi-asset .zip preservation', () => {
     expect(report.errors).toEqual([]);
     expect(report.warnings).toEqual([]);
     expect(report.ok).toBe(true);
+  });
+});
+
+describe('v0.3: Surprise Me generator & custom ornaments/markers', () => {
+  const bundledFonts = loadBundledFonts();
+
+  it('generates valid AA-contrast themes across 10 deterministic seeds', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const recipe = generateSurpriseRecipe(undefined, false, seed * 7919);
+      const compiled = compileThemePackageFiles(recipe, {}, bundledFonts, true);
+      expect(compiled.warnings).toEqual([]);
+      const report = validateThemePackage(compiled.files);
+      expect(report.errors).toEqual([]);
+      expect(report.warnings).toEqual([]);
+      expect(report.ok).toBe(true);
+      expect(evaluatePaletteContrast(recipe.palette.dark).every((c) => c.level !== 'fail')).toBe(true);
+      expect(evaluatePaletteContrast(recipe.palette.light).every((c) => c.level !== 'fail')).toBe(true);
+    }
+  });
+
+  it('packages and round-trips custom corner ornament and dial marker SVGs', () => {
+    const recipe = getPresetCopy(0);
+    recipe.cards.ornament = 'custom';
+    recipe.cards.customOrnamentAssetId = 'custom-corner-ornament';
+    recipe.meters.dialMarker = 'custom';
+    recipe.meters.customDialMarkerAssetId = 'custom-dial-marker';
+    const cornerSvg = enc.encode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 22V2h20" stroke="#2DD4BF" fill="none"/></svg>');
+    const dialSvg = enc.encode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><polygon points="8,1 15,8 8,15 1,8" fill="#2DD4BF"/></svg>');
+    const assets = {
+      'custom-corner-ornament': {
+        id: 'custom-corner-ornament',
+        name: 'my-corner.svg',
+        path: 'images/corner-custom.svg',
+        mime: 'image/svg+xml',
+        bytes: cornerSvg,
+        kind: 'image' as const,
+      },
+      'custom-dial-marker': {
+        id: 'custom-dial-marker',
+        name: 'my-marker.svg',
+        path: 'images/dial-marker-custom.svg',
+        mime: 'image/svg+xml',
+        bytes: dialSvg,
+        kind: 'image' as const,
+      },
+    };
+    const compiled = compileThemePackageFiles(recipe, assets, bundledFonts, true);
+    expect(compiled.files['images/corner-custom.svg']).toBeDefined();
+    expect(compiled.files['images/dial-marker-custom.svg']).toBeDefined();
+    const report = validateThemePackage(compiled.files);
+    expect(report.ok).toBe(true);
+    expect(report.errors).toEqual([]);
+
+    const reimported = importThemeZip(exportThemeZip(compiled));
+    expect(reimported.assets['custom-corner-ornament']?.path).toBe('images/corner-custom.svg');
+    expect(reimported.assets['custom-dial-marker']?.path).toBe('images/dial-marker-custom.svg');
   });
 });

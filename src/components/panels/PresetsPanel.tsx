@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { STARTER_PRESETS } from '../../engine/presets';
+import { Shuffle } from '@phosphor-icons/react';
+import { STARTER_PRESETS, generateSurpriseRecipe } from '../../engine/presets';
 import { ThemeRecipe, cloneRecipe } from '../../engine/recipe';
 import { SectionTitle, ToggleRow } from './PanelUI';
 
@@ -24,8 +25,22 @@ export const PresetsPanel: React.FC<PresetsPanelProps> = ({
     onApplyPreset(next);
   };
 
+  const handleSurprise = () => {
+    const next = generateSurpriseRecipe(currentRecipe.meta, keepMeta);
+    onApplyPreset(next);
+  };
+
   return (
     <div>
+      <button
+        type="button"
+        onClick={handleSurprise}
+        className="w-full mb-3 flex items-center justify-center gap-2 py-2 px-3 rounded-lg border border-[#2dd4bf]/60 bg-[#2dd4bf]/12 hover:bg-[#2dd4bf]/22 text-[#2dd4bf] text-xs font-semibold transition-colors cursor-pointer"
+      >
+        <Shuffle size={15} weight="bold" />
+        Surprise Me (AA Accessible)
+      </button>
+
       <SectionTitle>Starter Templates</SectionTitle>
       <p className="text-[11px] text-[#8b96a8] mb-3 leading-relaxed">
         Start with a pre-tuned, AA-contrast palette and customize every detail visually.

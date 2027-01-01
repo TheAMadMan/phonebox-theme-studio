@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Desktop,
+  PawPrint,
   ShieldWarning,
   SlidersHorizontal,
 } from '@phosphor-icons/react';
 import { compileThemePackageFiles } from './engine/compileCss';
-import { getPresetCopy } from './engine/presets';
+import { generateSurpriseRecipe, getPresetCopy } from './engine/presets';
 import {
   AssetLibrary,
   BUNDLED_FONTS,
@@ -16,6 +17,7 @@ import {
 import { buildShareUrl, decodeShareHash, encodeShareHash } from './engine/shareLink';
 import { validateThemePackage } from './engine/validatePackage';
 import { exportThemeZip, importThemeZip, saveThemeToDirectory } from './engine/zipIO';
+import { InstallGuideModal } from './components/InstallGuideModal';
 import { PreflightBar } from './components/PreflightBar';
 import { PreviewCanvas } from './components/PreviewCanvas';
 import { Sidebar } from './components/Sidebar';
@@ -72,6 +74,7 @@ export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<StudioTab>('presets');
   const [activePage, setActivePage] = useState<PreviewPage>('home');
   const [sideMode, setSideMode] = useState<PreviewSideMode>('dark');
+  const [showInstallGuide, setShowInstallGuide] = useState(false);
   const [qa, setQa] = useState<PreviewQaState>({
     eInk: false,
     noShadows: false,
@@ -79,6 +82,7 @@ export const App: React.FC = () => {
     showGlass: false,
     reducedMotion: false,
     showApproval: false,
+    showPet: false,
     metricLoad: 48,
     viewport: 'phone',
   });
@@ -303,9 +307,28 @@ export const App: React.FC = () => {
       case 'colors':
         return <ColorsPanel recipe={recipe} side={editSide} onSideChange={handleEditSideChange} onUpdate={updateRecipe} />;
       case 'cards':
-        return <CardsPanel recipe={recipe} side={editSide} onUpdate={updateRecipe} />;
+        return (
+          <CardsPanel
+            recipe={recipe}
+            assets={assets}
+            side={editSide}
+            onUpdate={updateRecipe}
+            onAddAsset={handleAddAsset}
+            onRemoveAsset={handleRemoveAsset}
+            onToast={showToast}
+          />
+        );
       case 'meters':
-        return <MetersPanel recipe={recipe} onUpdate={updateRecipe} />;
+        return (
+          <MetersPanel
+            recipe={recipe}
+            assets={assets}
+            onUpdate={updateRecipe}
+            onAddAsset={handleAddAsset}
+            onRemoveAsset={handleRemoveAsset}
+            onToast={showToast}
+          />
+        );
       case 'typography':
         return (
           <TypographyPanel
@@ -365,6 +388,14 @@ export const App: React.FC = () => {
           setSideMode('dark');
           showToast('Reset to Obsidian Studio.');
         }}
+        onSurprise={() => {
+          const next = generateSurpriseRecipe(recipe.meta, false);
+          setPast((p) => [...p.slice(-(MAX_HISTORY - 1)), recipe]);
+          setFuture([]);
+          setRecipe(next);
+          showToast(`Generated "${next.meta.name}"!`);
+        }}
+        onOpenInstallGuide={() => setShowInstallGuide(true)}
         onShareLink={handleShareLink}
         onImportZip={handleImportFile}
         onExportZip={handleExportZip}
@@ -417,6 +448,20 @@ export const App: React.FC = () => {
                   ))}
                 </div>
               ) : null}
+
+              <button
+                type="button"
+                onClick={() => setQa((q) => ({ ...q, showPet: !q.showPet }))}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] border whitespace-nowrap cursor-pointer ${
+                  qa.showPet
+                    ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-[#2dd4bf]'
+                    : 'border-[#262c3a] bg-[#1c202b] text-[#9aa6b8] hover:text-[#edf1f5]'
+                }`}
+                title="Toggle pet companion overlay preview"
+              >
+                <PawPrint size={13} />
+                Pet
+              </button>
 
               <button
                 type="button"
@@ -498,7 +543,16 @@ export const App: React.FC = () => {
         </Sidebar>
       </div>
 
-      <PreflightBar recipe={recipe} compiled={compiled} report={report} side={editSide} />
+      <PreflightBar recipe={recipe} compiled={compiled} report={report} side={editSide} onToast={showToast} />
+
+      {showInstallGuide ? (
+        <InstallGuideModal
+          themeId={recipe.meta.id}
+          themeName={recipe.meta.name}
+          onClose={() => setShowInstallGuide(false)}
+          onToast={showToast}
+        />
+      ) : null}
 
       {toast ? (
         <div

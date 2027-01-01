@@ -121,6 +121,14 @@ export function importThemeZip(zipBytes: Uint8Array): ImportResult {
       const candidate = Object.keys(files).find((k) => k.startsWith('images/') && k.includes('custom-light'));
       if (candidate) registerAsset(parsed.backdrop.light.customAssetId, candidate, 'image');
     }
+    if (parsed.cards.customOrnamentAssetId) {
+      const candidate = Object.keys(files).find((k) => k.startsWith('images/corner-custom.'));
+      if (candidate) registerAsset(parsed.cards.customOrnamentAssetId, candidate, 'image');
+    }
+    if (parsed.meters.customDialMarkerAssetId) {
+      const candidate = Object.keys(files).find((k) => k.startsWith('images/dial-marker-custom.'));
+      if (candidate) registerAsset(parsed.meters.customDialMarkerAssetId, candidate, 'image');
+    }
     for (const slot of SOUND_SLOTS) {
       const s = parsed.sounds[slot];
       if (s.mode === 'custom' && s.customAssetId) {

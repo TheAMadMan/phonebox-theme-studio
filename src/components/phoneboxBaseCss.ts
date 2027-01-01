@@ -322,6 +322,24 @@ body.thick-sliders input[type="range"]::-webkit-slider-thumb { width: 20px !impo
 .note-sub { font-size: 10px; color: var(--muted); margin-top: auto; }
 .note-dim { font-size: 9.5px; color: var(--dim); }
 
+/* Optional pet companion preview overlay */
+@keyframes pb-pet-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+.pb-pet-preview {
+  position: fixed;
+  right: 16px;
+  bottom: 28px;
+  z-index: 25;
+  width: 58px;
+  height: 58px;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
+  animation: pb-pet-bob 2.2s ease-in-out infinite;
+}
+body.e-ink .pb-pet-preview { filter: none !important; animation: none !important; }
+
 /* Subtle studio click-to-edit ring */
 [data-studio-target] { cursor: pointer; }
 [data-studio-target]:hover { outline: 1.5px dashed rgba(45, 212, 191, 0.65); outline-offset: -1px; }

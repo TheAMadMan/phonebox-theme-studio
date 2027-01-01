@@ -1,17 +1,68 @@
-import React from 'react';
-import { ButtonStyle, DialMarker, DialTrack, ThemeRecipe, TrackStyle } from '../../engine/recipe';
+import React, { useRef } from 'react';
+import { Trash, UploadSimple } from '@phosphor-icons/react';
+import {
+  AssetLibrary,
+  ButtonStyle,
+  DialMarker,
+  DialTrack,
+  StoredAsset,
+  ThemeRecipe,
+  TrackStyle,
+  formatBytes,
+} from '../../engine/recipe';
+import { optimizeUploadedImage } from '../../engine/zipIO';
 import { PillGroup, SectionTitle, SliderRow, ToggleRow } from './PanelUI';
 
 interface MetersPanelProps {
   recipe: ThemeRecipe;
+  assets: AssetLibrary;
   onUpdate: (fn: (draft: ThemeRecipe) => void) => void;
+  onAddAsset: (asset: StoredAsset) => void;
+  onRemoveAsset: (id: string) => void;
+  onToast: (msg: string, isError?: boolean) => void;
 }
 
-export const MetersPanel: React.FC<MetersPanelProps> = ({ recipe, onUpdate }) => {
+export const MetersPanel: React.FC<MetersPanelProps> = ({
+  recipe,
+  assets,
+  onUpdate,
+  onAddAsset,
+  onRemoveAsset,
+  onToast,
+}) => {
+  const fileRef = useRef<HTMLInputElement>(null);
   const { meters, controls } = recipe;
+  const customAsset = meters.customDialMarkerAssetId ? assets[meters.customDialMarkerAssetId] : undefined;
+
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const opt = await optimizeUploadedImage(file, 128);
+      const assetId = 'custom-dial-marker';
+      onAddAsset({
+        id: assetId,
+        name: file.name,
+        path: `images/dial-marker-custom${opt.ext}`,
+        mime: opt.mime,
+        bytes: opt.bytes,
+        kind: 'image',
+      });
+      onUpdate((d) => {
+        d.meters.dialMarker = 'custom';
+        d.meters.customDialMarkerAssetId = assetId;
+      });
+      onToast(`Dial marker loaded (${formatBytes(opt.bytes.length)}).`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to load dial marker image.', true);
+    }
+  };
 
   return (
     <div>
+      <input ref={fileRef} type="file" accept=".svg,.png,.webp" className="hidden" onChange={handleUpload} />
+
       <SectionTitle>Linear Status Bars</SectionTitle>
       <PillGroup<TrackStyle>
         value={meters.trackStyle}
@@ -48,15 +99,50 @@ export const MetersPanel: React.FC<MetersPanelProps> = ({ recipe, onUpdate }) =>
         ]}
       />
       <PillGroup<DialMarker>
-        columns={3}
+        columns={2}
         value={meters.dialMarker}
         onChange={(v) => onUpdate((d) => { d.meters.dialMarker = v; })}
         options={[
           { value: 'none', label: 'None' },
           { value: 'diamond', label: 'Diamond' },
           { value: 'dot', label: 'Dot' },
+          { value: 'custom', label: 'Custom' },
         ]}
       />
+
+      {meters.dialMarker === 'custom' ? (
+        <div className="mb-3">
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg border border-dashed border-[#384359] bg-[#1c202b] hover:border-[#2dd4bf] text-xs font-medium text-[#edf1f5] cursor-pointer"
+          >
+            <UploadSimple size={14} />
+            {customAsset ? 'Replace Dial Marker' : 'Upload Dial Marker'}
+          </button>
+          {customAsset ? (
+            <div className="mt-2 p-2 rounded-lg border border-[#262c3a] bg-[#1c202b] flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[11px] text-[#edf1f5] truncate">{customAsset.name}</div>
+                <div className="text-[10px] text-[#8b96a8] tabular-nums">{formatBytes(customAsset.bytes.length)}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onRemoveAsset(customAsset.id);
+                  onUpdate((d) => {
+                    d.meters.dialMarker = 'diamond';
+                    delete d.meters.customDialMarkerAssetId;
+                  });
+                }}
+                className="p-1.5 rounded hover:bg-[#f87171]/15 text-[#f87171] cursor-pointer"
+              >
+                <Trash size={13} />
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       <SectionTitle>Buttons &amp; Keys</SectionTitle>
       <PillGroup<ButtonStyle>

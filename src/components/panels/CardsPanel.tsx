@@ -1,19 +1,70 @@
-import React from 'react';
-import { BorderStyle, OrnamentStyle, ShadowDepth, ThemeRecipe } from '../../engine/recipe';
+import React, { useRef } from 'react';
+import { Trash, UploadSimple } from '@phosphor-icons/react';
+import {
+  AssetLibrary,
+  BorderStyle,
+  OrnamentStyle,
+  ShadowDepth,
+  StoredAsset,
+  ThemeRecipe,
+  formatBytes,
+} from '../../engine/recipe';
+import { optimizeUploadedImage } from '../../engine/zipIO';
 import { PillGroup, SectionTitle, SliderRow } from './PanelUI';
 
 interface CardsPanelProps {
   recipe: ThemeRecipe;
+  assets: AssetLibrary;
   side: 'dark' | 'light';
   onUpdate: (fn: (draft: ThemeRecipe) => void) => void;
+  onAddAsset: (asset: StoredAsset) => void;
+  onRemoveAsset: (id: string) => void;
+  onToast: (msg: string, isError?: boolean) => void;
 }
 
-export const CardsPanel: React.FC<CardsPanelProps> = ({ recipe, side, onUpdate }) => {
+export const CardsPanel: React.FC<CardsPanelProps> = ({
+  recipe,
+  assets,
+  side,
+  onUpdate,
+  onAddAsset,
+  onRemoveAsset,
+  onToast,
+}) => {
+  const fileRef = useRef<HTMLInputElement>(null);
   const effectiveSide: 'dark' | 'light' = side === 'light' && recipe.lightSide ? 'light' : 'dark';
   const cards = recipe.cards;
+  const customAsset = cards.customOrnamentAssetId ? assets[cards.customOrnamentAssetId] : undefined;
+
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const opt = await optimizeUploadedImage(file, 256);
+      const assetId = 'custom-corner-ornament';
+      onAddAsset({
+        id: assetId,
+        name: file.name,
+        path: `images/corner-custom${opt.ext}`,
+        mime: opt.mime,
+        bytes: opt.bytes,
+        kind: 'image',
+      });
+      onUpdate((d) => {
+        d.cards.ornament = 'custom';
+        d.cards.customOrnamentAssetId = assetId;
+      });
+      onToast(`Corner ornament loaded (${formatBytes(opt.bytes.length)}).`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to load ornament image.', true);
+    }
+  };
 
   return (
     <div>
+      <input ref={fileRef} type="file" accept=".svg,.png,.webp" className="hidden" onChange={handleUpload} />
+
       <SectionTitle>Card Geometry</SectionTitle>
       <SliderRow
         label="Corner Radius"
@@ -58,7 +109,7 @@ export const CardsPanel: React.FC<CardsPanelProps> = ({ recipe, side, onUpdate }
 
       <SectionTitle>Corner Ornaments</SectionTitle>
       <p className="text-[11px] text-[#8b96a8] mb-2">
-        Rendered with pure CSS or script-free SVGs generated at export time.
+        Pure CSS, script-free SVG, or upload your own corner badge (.svg, .png, .webp).
       </p>
       <PillGroup<OrnamentStyle>
         value={cards.ornament}
@@ -69,8 +120,43 @@ export const CardsPanel: React.FC<CardsPanelProps> = ({ recipe, side, onUpdate }
           { value: 'filigree-brackets', label: 'Filigree Brackets' },
           { value: 'rivets', label: 'Rivets' },
           { value: 'cut-corners', label: 'Cut Corners' },
+          { value: 'custom', label: 'Custom SVG/PNG' },
         ]}
       />
+
+      {cards.ornament === 'custom' ? (
+        <div className="mb-3">
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg border border-dashed border-[#384359] bg-[#1c202b] hover:border-[#2dd4bf] text-xs font-medium text-[#edf1f5] cursor-pointer"
+          >
+            <UploadSimple size={14} />
+            {customAsset ? 'Replace Corner Badge' : 'Upload Corner Badge'}
+          </button>
+          {customAsset ? (
+            <div className="mt-2 p-2 rounded-lg border border-[#262c3a] bg-[#1c202b] flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[11px] text-[#edf1f5] truncate">{customAsset.name}</div>
+                <div className="text-[10px] text-[#8b96a8] tabular-nums">{formatBytes(customAsset.bytes.length)}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onRemoveAsset(customAsset.id);
+                  onUpdate((d) => {
+                    d.cards.ornament = 'precision-ticks';
+                    delete d.cards.customOrnamentAssetId;
+                  });
+                }}
+                className="p-1.5 rounded hover:bg-[#f87171]/15 text-[#f87171] cursor-pointer"
+              >
+                <Trash size={13} />
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       {cards.ornament !== 'none' ? (
         <SliderRow

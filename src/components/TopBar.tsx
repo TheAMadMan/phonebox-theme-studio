@@ -6,7 +6,9 @@ import {
   DownloadSimple,
   FolderOpen,
   Palette,
+  Question,
   ShareNetwork,
+  Shuffle,
   UploadSimple,
 } from '@phosphor-icons/react';
 import { supportsDirectorySave } from '../engine/zipIO';
@@ -19,6 +21,8 @@ interface TopBarProps {
   onUndo: () => void;
   onRedo: () => void;
   onReset: () => void;
+  onSurprise: () => void;
+  onOpenInstallGuide: () => void;
   onShareLink: () => void;
   onImportZip: (file: File) => void;
   onExportZip: () => void;
@@ -33,6 +37,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onUndo,
   onRedo,
   onReset,
+  onSurprise,
+  onOpenInstallGuide,
   onShareLink,
   onImportZip,
   onExportZip,
@@ -59,14 +65,11 @@ export const TopBar: React.FC<TopBarProps> = ({
         <div className="w-7 h-7 rounded-md bg-[#2dd4bf]/15 border border-[#2dd4bf]/45 flex items-center justify-center text-[#2dd4bf] shrink-0">
           <Palette size={17} weight="duotone" />
         </div>
-        <div className="flex items-baseline gap-2 min-w-0">
-          <span className="sm:hidden text-xs font-semibold text-[#edf1f5] whitespace-nowrap truncate">
-            Studio
-          </span>
-          <span className="hidden sm:inline text-sm font-semibold text-[#edf1f5] whitespace-nowrap">
+        <div className="hidden sm:flex items-baseline gap-2 min-w-0">
+          <span className="text-sm font-semibold text-[#edf1f5] whitespace-nowrap">
             PhoneBox Theme Studio
           </span>
-          <span className="hidden sm:inline text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#0f1115] border border-[#2c3445] text-[#96a2b4]">
+          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#0f1115] border border-[#2c3445] text-[#96a2b4]">
             api: 1
           </span>
           <span className="hidden lg:inline text-xs text-[#7f8c9f] truncate">
@@ -103,7 +106,25 @@ export const TopBar: React.FC<TopBarProps> = ({
           <ArrowCounterClockwise size={15} />
         </button>
 
-        <span className="w-px h-5 bg-[#262c3a] mx-1" />
+        <button
+          type="button"
+          onClick={onSurprise}
+          title="Generate a random AA-accessible theme"
+          className="hidden md:inline-flex p-1.5 rounded-md border border-[#262c3a] bg-[#1c202b] text-[#2dd4bf] hover:border-[#2dd4bf] cursor-pointer"
+        >
+          <Shuffle size={15} />
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenInstallGuide}
+          title="How to install in PhoneBox"
+          className="p-1.5 rounded-md border border-[#262c3a] bg-[#1c202b] text-[#b5c0d0] hover:border-[#3c4559] hover:text-[#edf1f5] cursor-pointer"
+        >
+          <Question size={15} />
+        </button>
+
+        <span className="w-px h-5 bg-[#262c3a] mx-0.5 sm:mx-1" />
 
         <button
           type="button"
