@@ -5,8 +5,9 @@ import {
   ArrowUUpRight,
   DownloadSimple,
   FolderOpen,
-  UploadSimple,
   Palette,
+  ShareNetwork,
+  UploadSimple,
 } from '@phosphor-icons/react';
 import { supportsDirectorySave } from '../engine/zipIO';
 
@@ -18,6 +19,7 @@ interface TopBarProps {
   onUndo: () => void;
   onRedo: () => void;
   onReset: () => void;
+  onShareLink: () => void;
   onImportZip: (file: File) => void;
   onExportZip: () => void;
   onSaveFolder: () => void;
@@ -31,6 +33,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onUndo,
   onRedo,
   onReset,
+  onShareLink,
   onImportZip,
   onExportZip,
   onSaveFolder,
@@ -57,13 +60,16 @@ export const TopBar: React.FC<TopBarProps> = ({
           <Palette size={17} weight="duotone" />
         </div>
         <div className="flex items-baseline gap-2 min-w-0">
-          <span className="text-sm font-semibold text-[#edf1f5] whitespace-nowrap">
+          <span className="sm:hidden text-xs font-semibold text-[#edf1f5] whitespace-nowrap truncate">
+            Studio
+          </span>
+          <span className="hidden sm:inline text-sm font-semibold text-[#edf1f5] whitespace-nowrap">
             PhoneBox Theme Studio
           </span>
           <span className="hidden sm:inline text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#0f1115] border border-[#2c3445] text-[#96a2b4]">
             api: 1
           </span>
-          <span className="hidden md:inline text-xs text-[#7f8c9f] truncate">
+          <span className="hidden lg:inline text-xs text-[#7f8c9f] truncate">
             {themeName}
           </span>
         </div>
@@ -92,7 +98,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={onReset}
           title="Reset to default preset"
-          className="p-1.5 rounded-md border border-[#262c3a] bg-[#1c202b] text-[#b5c0d0] hover:border-[#3c4559] hover:text-[#edf1f5] cursor-pointer"
+          className="hidden sm:inline-flex p-1.5 rounded-md border border-[#262c3a] bg-[#1c202b] text-[#b5c0d0] hover:border-[#3c4559] hover:text-[#edf1f5] cursor-pointer"
         >
           <ArrowCounterClockwise size={15} />
         </button>
@@ -101,7 +107,18 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         <button
           type="button"
+          onClick={onShareLink}
+          title="Copy shareable theme link"
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[#262c3a] bg-[#1c202b] hover:border-[#3c4559] text-xs font-medium text-[#edf1f5] whitespace-nowrap cursor-pointer"
+        >
+          <ShareNetwork size={14} />
+          <span className="hidden md:inline">Share</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => fileRef.current?.click()}
+          title="Import .zip theme package"
           className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[#262c3a] bg-[#1c202b] hover:border-[#3c4559] text-xs font-medium text-[#edf1f5] whitespace-nowrap cursor-pointer"
         >
           <UploadSimple size={14} />

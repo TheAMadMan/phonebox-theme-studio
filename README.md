@@ -12,8 +12,11 @@ https://theamadman.github.io/phonebox-theme-studio/
 
 ## Features
 
-- **Live 4-Page PhoneBox Preview** — Switch between *Home*, *System*, *AI Sessions* (including the permission alert modal), and *Control Deck*. Click any widget to jump straight to its controls.
-- **Built-In QA Toggles** — Preview *Dark / Light*, *E-Ink*, *Glass*, *Thick Sliders*, *No Shadows*, *No Motion*, simulated metric load (10–98%), and phone/tablet/browser viewports.
+- **Live 5-Page PhoneBox Preview** — Switch between *Home*, *System*, *AI Sessions* (including the permission alert modal), *Control Deck*, and *Desk & Extras* (Calendar, Watchlist, 3D Printer, Notes). Click any widget to jump straight to its controls.
+- **Side-by-Side Dark & Light Split View** — Compare both sides of dual-mode themes simultaneously in synced live iframes (`Dark | Light | Split`).
+- **Shareable `#theme=` Links** — One-click compressed URL sharing directly in the browser (no server required).
+- **Mobile-Friendly Layout** — Responsive stacked layout with live preview on top and scrollable horizontal tab strip below on phones and tablets.
+- **Built-In QA Toggles** — Preview *Dark / Light / Split*, *E-Ink*, *Glass*, *Thick Sliders*, *No Shadows*, *No Motion*, simulated metric load (10–98%), and phone/tablet/browser viewports.
 - **7 Starter Templates** — *Obsidian Studio*, *Drafting Vellum*, *Phosphor CRT*, *Guild Archive*, *Arctic Paper*, *Forge Carbon*, and *Ink & Slate*.
 - **Palette & WCAG Contrast Guardrails** — One-click harmony generator + live AA contrast ratios with **Auto-Fix Contrast**.
 - **Card Craft, Meters & Dials** — Configure corner radii, double-rim/beveled borders, script-free SVG corner ornaments, segmented/ticked/pill meters, radial dial tracks, and tactile button styles.

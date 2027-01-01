@@ -2,13 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CompiledPackage } from '../engine/compileCss';
 import { ThemeRecipe } from '../engine/recipe';
 import { PHONEBOX_BASE_CSS } from './phoneboxBaseCss';
-import { PreviewPage, PreviewQaState, StudioTab, VIEWPORT_SIZES } from './studioTypes';
+import { PreviewPage, PreviewQaState, PreviewSideMode, StudioTab, VIEWPORT_SIZES } from './studioTypes';
 
 interface PreviewCanvasProps {
   recipe: ThemeRecipe;
   compiled: CompiledPackage;
   activePage: PreviewPage;
-  side: 'dark' | 'light';
+  sideMode: PreviewSideMode;
   qa: PreviewQaState;
   onSelectTab: (tab: StudioTab) => void;
 }
@@ -174,7 +174,7 @@ function buildPreviewHtml(page: PreviewPage, qa: PreviewQaState): string {
           </div>
         </div>
       </div>`;
-  } else {
+  } else if (page === 'deck') {
     content = `
       <div class="w card" data-studio-target="meters" style="grid-column: 1 / 8; grid-row: 1 / 7;"${glassAttr}>
         <div class="w-title"><span>Shortcut Deck</span><span>Page 4</span></div>
@@ -203,6 +203,44 @@ function buildPreviewHtml(page: PreviewPage, qa: PreviewQaState): string {
           </div>
         </div>
       </div>`;
+  } else {
+    const nozzle = Math.round(185 + load * 0.45);
+    const bed = Math.round(50 + load * 0.15);
+    content = `
+      <div class="w card" data-studio-target="typography" style="grid-column: 1 / 7; grid-row: 1 / 4;">
+        <div class="w-title"><span>Calendar · Next Up</span><span>3 events</span></div>
+        <div class="agenda-list">
+          <div class="agenda-item"><span class="agenda-title">Theme Review Sync</span><span class="chip">15:00</span></div>
+          <div class="agenda-item"><span class="agenda-title">Print Bed Check</span><span class="chip">16:30</span></div>
+          <div class="agenda-item"><span class="agenda-title">Ship Release v0.2</span><span class="chip">18:00</span></div>
+        </div>
+      </div>
+      <div class="w card" data-studio-target="colors" style="grid-column: 7 / 13; grid-row: 1 / 4;"${glassAttr}>
+        <div class="w-title"><span>Watchlist</span><span>LIVE</span></div>
+        <div class="ticker-list">
+          <div class="ticker-row"><span class="ticker-sym">ACME</span><span class="ticker-val">184.20</span><span class="ticker-delta up">+2.4%</span></div>
+          <div class="ticker-row"><span class="ticker-sym">NVX</span><span class="ticker-val">92.65</span><span class="ticker-delta down">-0.8%</span></div>
+          <div class="ticker-row"><span class="ticker-sym">BTC</span><span class="ticker-val">94,120</span><span class="ticker-delta up">+1.6%</span></div>
+        </div>
+      </div>
+      <div class="w card" data-studio-target="meters" style="grid-column: 1 / 7; grid-row: 4 / 7;">
+        <div class="w-title"><span>3D Printer · CoreXY</span><span>Printing</span></div>
+        <div class="meter" style="margin-top:4px;margin-bottom:4px;">
+          <div class="m-row"><span>desk-stand-v3.gcode</span><span>${load}%</span></div>
+          <div class="track"><i style="width:${load}%;background:${warnColor}"></i></div>
+        </div>
+        <div class="printer-meta">
+          <span class="chip">Nozzle ${nozzle}°C</span>
+          <span class="chip">Bed ${bed}°C</span>
+          <span class="chip">ETA ${Math.max(4, Math.round((100 - load) * 1.4))}m</span>
+        </div>
+      </div>
+      <div class="w card" data-studio-target="cards" style="grid-column: 7 / 13; grid-row: 4 / 7;">
+        <div class="w-title"><span>Desk Notes</span><span>Contrast</span></div>
+        <p class="note-body">Primary body text should remain crisp at desk distance in both dark and daylight setups.</p>
+        <div class="note-sub">Muted label · Secondary hierarchy sample</div>
+        <div class="note-dim">Dim caption · Subtle footer reference</div>
+      </div>`;
   }
 
   const approval = qa.showApproval
@@ -219,59 +257,36 @@ function buildPreviewHtml(page: PreviewPage, qa: PreviewQaState): string {
       </div>`
     : '';
 
-  const pageIds: PreviewPage[] = ['home', 'system', 'sessions', 'deck'];
+  const pageIds: PreviewPage[] = ['home', 'system', 'sessions', 'deck', 'extras'];
   const dots = `<div id="dots">${pageIds.map((p) => `<i class="${p === page ? 'on' : ''}"></i>`).join('')}</div>`;
 
-  return `${`<div class="page">${content}</div>`}${approval}${dots}`;
+  return `<div class="page">${content}</div>${approval}${dots}`;
 }
 
-export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
+interface FrameInstanceProps {
+  recipe: ThemeRecipe;
+  cssText: string;
+  effectiveSide: 'dark' | 'light';
+  activePage: PreviewPage;
+  qa: PreviewQaState;
+  scale: number;
+  vp: { w: number; h: number };
+  label?: string;
+  onSelectTab: (tab: StudioTab) => void;
+}
+
+const PreviewFrame: React.FC<FrameInstanceProps> = ({
   recipe,
-  compiled,
+  cssText,
+  effectiveSide,
   activePage,
-  side,
   qa,
+  scale,
+  vp,
+  label,
   onSelectTab,
 }) => {
-  const containerRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const [scale, setScale] = useState(1);
-
-  const effectiveSide: 'dark' | 'light' = side === 'light' && recipe.lightSide ? 'light' : 'dark';
-  const vp = VIEWPORT_SIZES[qa.viewport];
-
-  // Compile blob URLs for preview assets (images + fonts) and clean them up when replaced/unmounted.
-  const rewrittenCss = useMemo(() => {
-    const blobUrls = new Map<string, string>();
-    const created: string[] = [];
-    for (const [rel, bytes] of Object.entries(compiled.files)) {
-      if (rel.startsWith('images/') || rel.startsWith('fonts/')) {
-        const url = URL.createObjectURL(new Blob([bytes as unknown as BlobPart], { type: mimeForPath(rel) }));
-        blobUrls.set(rel, url);
-        created.push(url);
-      }
-    }
-
-    let css = buildFontFaceCss(compiled, blobUrls) + '\n' + compiled.darkCss;
-    if (effectiveSide === 'light' && compiled.lightCss) {
-      css += '\n' + compiled.lightCss;
-    }
-
-    for (const [rel, blobUrl] of blobUrls.entries()) {
-      const re = new RegExp(`url\\((["']?)${escapeRegExp(rel)}\\1\\)`, 'g');
-      css = css.replace(re, `url("${blobUrl}")`);
-    }
-
-    return { css, created };
-  }, [compiled, effectiveSide]);
-
-  useEffect(() => {
-    return () => {
-      for (const u of rewrittenCss.created) {
-        try { URL.revokeObjectURL(u); } catch { /* ignore */ }
-      }
-    };
-  }, [rewrittenCss]);
 
   const initialSrcDoc = useMemo(
     () => `<!doctype html>
@@ -296,13 +311,11 @@ document.addEventListener('click', function (e) {
     [],
   );
 
-  // Sync theme attributes, CSS, and markup directly inside the mounted iframe for smooth 60fps updates.
   const syncIframe = () => {
     const doc = iframeRef.current?.contentDocument;
     if (!doc || !doc.body) return;
     const html = doc.documentElement;
-    const id = recipe.meta.id;
-    const themeAttr = `custom:${id}`;
+    const themeAttr = `custom:${recipe.meta.id}`;
     html.dataset.theme = themeAttr;
     if (effectiveSide === 'light') {
       html.dataset.themeSide = 'light';
@@ -321,8 +334,8 @@ document.addEventListener('click', function (e) {
     doc.body.classList.toggle('force-reduced-motion', qa.reducedMotion);
 
     const styleEl = doc.getElementById('pbCustomThemeStyle');
-    if (styleEl && styleEl.textContent !== rewrittenCss.css) {
-      styleEl.textContent = rewrittenCss.css;
+    if (styleEl && styleEl.textContent !== cssText) {
+      styleEl.textContent = cssText;
     }
     const root = doc.getElementById('pbRoot');
     if (root) {
@@ -345,32 +358,15 @@ document.addEventListener('click', function (e) {
     return () => window.removeEventListener('message', onMsg);
   }, [onSelectTab]);
 
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const update = () => {
-      const availW = Math.max(240, el.clientWidth - 40);
-      const availH = Math.max(180, el.clientHeight - 40);
-      const next = Math.min(1.18, availW / vp.w, availH / vp.h);
-      setScale(Math.max(0.25, Number(next.toFixed(3))));
-    };
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [vp.w, vp.h]);
-
   return (
-    <div
-      ref={containerRef}
-      className="relative flex-1 min-h-0 flex items-center justify-center overflow-hidden bg-[#0b0d11]"
-      style={{
-        backgroundImage: 'radial-gradient(rgba(150,162,180,0.09) 1px, transparent 1px)',
-        backgroundSize: '20px 20px',
-      }}
-    >
+    <div className="relative shrink-0">
+      {label ? (
+        <span className="absolute -top-5 left-1 text-[10px] font-semibold tracking-wider uppercase text-[#8b96a8] select-none">
+          {label}
+        </span>
+      ) : null}
       <div
-        className="relative rounded-2xl border border-[#2a3140] shadow-[0_24px_80px_rgba(0,0,0,0.65)] overflow-hidden bg-black transition-[width,height] duration-150"
+        className="relative rounded-2xl border border-[#2a3140] shadow-[0_24px_80px_rgba(0,0,0,0.65)] overflow-hidden bg-black"
         style={{
           width: Math.round(vp.w * scale),
           height: Math.round(vp.h * scale),
@@ -378,7 +374,7 @@ document.addEventListener('click', function (e) {
       >
         <iframe
           ref={iframeRef}
-          title="PhoneBox live preview"
+          title={label ? `PhoneBox ${label} preview` : 'PhoneBox live preview'}
           sandbox="allow-scripts allow-same-origin"
           srcDoc={initialSrcDoc}
           onLoad={syncIframe}
@@ -392,8 +388,136 @@ document.addEventListener('click', function (e) {
           }}
         />
       </div>
-      <div className="absolute bottom-2.5 right-3.5 text-[11px] text-[#7c8899] tabular-nums pointer-events-none select-none">
-        {vp.w}×{vp.h} · {Math.round(scale * 100)}% · Click any widget to edit
+    </div>
+  );
+};
+
+export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
+  recipe,
+  compiled,
+  activePage,
+  sideMode,
+  qa,
+  onSelectTab,
+}) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 960, h: 640 });
+
+  const isSplit = sideMode === 'split' && recipe.lightSide;
+  const singleSide: 'dark' | 'light' = sideMode === 'light' && recipe.lightSide ? 'light' : 'dark';
+  const vp = VIEWPORT_SIZES[qa.viewport];
+
+  // Compile blob URLs for preview assets (images + fonts) once per package change and clean them up.
+  const cssBundle = useMemo(() => {
+    const blobUrls = new Map<string, string>();
+    const created: string[] = [];
+    for (const [rel, bytes] of Object.entries(compiled.files)) {
+      if (rel.startsWith('images/') || rel.startsWith('fonts/')) {
+        const url = URL.createObjectURL(new Blob([bytes as unknown as BlobPart], { type: mimeForPath(rel) }));
+        blobUrls.set(rel, url);
+        created.push(url);
+      }
+    }
+    const rewrite = (raw: string) => {
+      let out = raw;
+      for (const [rel, blobUrl] of blobUrls.entries()) {
+        const re = new RegExp(`url\\((["']?)${escapeRegExp(rel)}\\1\\)`, 'g');
+        out = out.replace(re, `url("${blobUrl}")`);
+      }
+      return out;
+    };
+    const fontsCss = buildFontFaceCss(compiled, blobUrls);
+    const dark = rewrite(fontsCss + '\n' + compiled.darkCss);
+    const light = rewrite(fontsCss + '\n' + compiled.darkCss + '\n' + (compiled.lightCss || ''));
+    return { dark, light, created };
+  }, [compiled]);
+
+  useEffect(() => {
+    return () => {
+      for (const u of cssBundle.created) {
+        try { URL.revokeObjectURL(u); } catch { /* ignore */ }
+      }
+    };
+  }, [cssBundle]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const update = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const stackSplit = isSplit && size.w < 920;
+  let scale = 1;
+  if (isSplit) {
+    if (stackSplit) {
+      const availW = Math.max(200, size.w - 32);
+      const availH = Math.max(120, (size.h - 78) / 2);
+      scale = Math.min(1.0, availW / vp.w, availH / vp.h);
+    } else {
+      const availW = Math.max(200, (size.w - 56) / 2);
+      const availH = Math.max(160, size.h - 60);
+      scale = Math.min(1.0, availW / vp.w, availH / vp.h);
+    }
+  } else {
+    const availW = Math.max(220, size.w - 36);
+    const availH = Math.max(150, size.h - 36);
+    scale = Math.min(1.18, availW / vp.w, availH / vp.h);
+  }
+  scale = Math.max(0.24, Number(scale.toFixed(3)));
+
+  return (
+    <div
+      ref={containerRef}
+      className="relative flex-1 min-h-0 flex items-center justify-center overflow-hidden bg-[#0b0d11] p-3"
+      style={{
+        backgroundImage: 'radial-gradient(rgba(150,162,180,0.09) 1px, transparent 1px)',
+        backgroundSize: '20px 20px',
+      }}
+    >
+      {isSplit ? (
+        <div className={`flex max-w-full items-center justify-center ${stackSplit ? 'flex-col gap-7 pt-3' : 'flex-row gap-5 pt-4'}`}>
+          <PreviewFrame
+            recipe={recipe}
+            cssText={cssBundle.dark}
+            effectiveSide="dark"
+            activePage={activePage}
+            qa={qa}
+            scale={scale}
+            vp={vp}
+            label="Dark"
+            onSelectTab={onSelectTab}
+          />
+          <PreviewFrame
+            recipe={recipe}
+            cssText={cssBundle.light}
+            effectiveSide="light"
+            activePage={activePage}
+            qa={qa}
+            scale={scale}
+            vp={vp}
+            label="Light"
+            onSelectTab={onSelectTab}
+          />
+        </div>
+      ) : (
+        <PreviewFrame
+          recipe={recipe}
+          cssText={singleSide === 'light' ? cssBundle.light : cssBundle.dark}
+          effectiveSide={singleSide}
+          activePage={activePage}
+          qa={qa}
+          scale={scale}
+          vp={vp}
+          onSelectTab={onSelectTab}
+        />
+      )}
+
+      <div className="hidden sm:block absolute bottom-2 right-3 text-[11px] text-[#7c8899] tabular-nums pointer-events-none select-none">
+        {vp.w}×{vp.h} · {Math.round(scale * 100)}%{isSplit ? ' · Split' : ''} · Click any widget to edit
       </div>
     </div>
   );

@@ -31,8 +31,8 @@ const TABS: Array<{ id: StudioTab; label: string; icon: React.ReactNode }> = [
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange, children }) => (
-  <aside className="flex shrink-0 border-r border-[#262c3a] bg-[#151820] h-full min-h-0 w-[348px] max-w-[92vw]">
-    <nav className="w-[62px] shrink-0 border-r border-[#262c3a] bg-[#11141b] flex flex-col items-center py-2 gap-1 overflow-y-auto">
+  <aside className="flex flex-col lg:flex-row shrink-0 lg:order-first w-full flex-1 lg:flex-none lg:w-[348px] min-h-0 lg:h-full border-t lg:border-t-0 lg:border-r border-[#262c3a] bg-[#151820]">
+    <nav className="shrink-0 w-full lg:w-[62px] border-b lg:border-b-0 lg:border-r border-[#262c3a] bg-[#11141b] flex flex-row lg:flex-col items-center px-2 py-1.5 lg:px-0 lg:py-2 gap-1 overflow-x-auto lg:overflow-y-auto no-scrollbar">
       {TABS.map((tab) => {
         const active = tab.id === activeTab;
         return (
@@ -41,18 +41,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange, childr
             type="button"
             onClick={() => onTabChange(tab.id)}
             title={tab.label}
-            className={`w-[50px] py-1.5 rounded-lg flex flex-col items-center gap-0.5 transition-colors cursor-pointer ${
+            className={`shrink-0 px-2.5 lg:px-0 lg:w-[50px] py-1.5 rounded-lg flex flex-col items-center gap-0.5 transition-colors cursor-pointer ${
               active
                 ? 'bg-[#2dd4bf]/15 text-[#2dd4bf]'
                 : 'text-[#8b96a8] hover:text-[#edf1f5] hover:bg-[#1c202b]'
             }`}
           >
             {tab.icon}
-            <span className="text-[9px] font-medium leading-tight">{tab.label}</span>
+            <span className="text-[9px] font-medium leading-tight whitespace-nowrap">{tab.label}</span>
           </button>
         );
       })}
     </nav>
-    <div className="flex-1 min-w-0 overflow-y-auto p-3.5">{children}</div>
+    <div className="flex-1 min-w-0 min-h-0 overflow-y-auto p-3.5">{children}</div>
   </aside>
 );

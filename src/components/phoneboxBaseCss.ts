@@ -293,6 +293,35 @@ body.thick-sliders input[type="range"]::-webkit-slider-thumb { width: 20px !impo
 #dots i { display: block; width: 6px; height: 6px; border-radius: 50%; background: rgba(150, 162, 180, 0.45); }
 #dots i.on { width: 14px; background: var(--accent); border-radius: 99px; }
 
+/* Desk & Extras widgets */
+.agenda-list { display: flex; flex-direction: column; gap: 6px; flex: 1; justify-content: center; }
+.agenda-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); background: rgba(255,255,255,0.03);
+  font-size: 11px; color: var(--text);
+}
+.agenda-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.chip {
+  flex: none; font-size: 9.5px; padding: 2px 6px; border-radius: 4px;
+  border: 1px solid var(--line); background: rgba(255,255,255,0.06); color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.ticker-list { display: flex; flex-direction: column; gap: 6px; flex: 1; justify-content: center; }
+.ticker-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 11.5px; padding: 4px 2px; border-bottom: 1px solid rgba(150,162,180,0.14);
+}
+.ticker-row:last-child { border-bottom: 0; }
+.ticker-sym { font-weight: 700; color: var(--text); }
+.ticker-val { color: var(--text); font-variant-numeric: tabular-nums; margin-left: auto; margin-right: 8px; }
+.ticker-delta { font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 44px; text-align: right; }
+.ticker-delta.up { color: var(--ok); }
+.ticker-delta.down { color: var(--err); }
+.printer-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.note-body { font-size: 11.5px; line-height: 1.45; color: var(--text); margin: 0; }
+.note-sub { font-size: 10px; color: var(--muted); margin-top: auto; }
+.note-dim { font-size: 9.5px; color: var(--dim); }
+
 /* Subtle studio click-to-edit ring */
 [data-studio-target] { cursor: pointer; }
 [data-studio-target]:hover { outline: 1.5px dashed rgba(45, 212, 191, 0.65); outline-offset: -1px; }

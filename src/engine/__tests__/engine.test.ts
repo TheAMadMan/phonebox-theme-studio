@@ -9,6 +9,7 @@ import { SOUND_SLOTS } from '../recipe';
 import { SYNTH_PRESETS, synthesizeSlotWav } from '../soundSynth';
 import { lintCssText, validateThemePackage } from '../validatePackage';
 import { exportThemeZip, importThemeZip } from '../zipIO';
+import { decodeShareHash, encodeShareHash } from '../shareLink';
 
 const enc = new TextEncoder();
 
@@ -189,5 +190,106 @@ describe('ZIP export & lossless round-trip import', () => {
     expect(extImported.recipe.meta.version).toBe('1.2.3');
     expect(extImported.recipe.palette.dark.bg).toBe('#0A0B0E');
     expect(extImported.recipe.advancedCss.dark).toContain('--bg: #0A0B0E');
+  });
+});
+
+describe('Shareable URL hashes', () => {
+  it('round-trips recipes losslessly through compressed #theme= hashes and rejects invalid hashes', () => {
+    const recipe = getPresetCopy(3);
+    recipe.meta.name = 'Gilden Archiv — Test';
+    recipe.meta.locales = { de: { name: 'Gildenarchiv' }, ja: { name: 'ギルド記録庫' } };
+    const hash = encodeShareHash(recipe);
+    expect(hash.startsWith('#theme=')).toBe(true);
+    expect(hash).toMatch(/^#theme=[A-Za-z0-9\-_]+$/);
+
+    const decoded = decodeShareHash(hash);
+    expect(decoded).not.toBeNull();
+    expect(decoded?.meta.id).toBe(recipe.meta.id);
+    expect(decoded?.meta.locales.ja?.name).toBe('ギルド記録庫');
+    expect(decoded?.palette.dark.accent).toBe(recipe.palette.dark.accent);
+
+    expect(decodeShareHash('')).toBeNull();
+    expect(decodeShareHash('#other=abc')).toBeNull();
+    expect(decodeShareHash('#theme=!!!not-valid!!!')).toBeNull();
+    expect(decodeShareHash('#theme=eJxLTEoFAAKrAT4')).toBeNull();
+  });
+});
+
+describe('External multi-asset .zip preservation', () => {
+  const bundledFonts = loadBundledFonts();
+
+  it('preserves images, fonts, sounds, locales, and LICENSE across external .zip re-export', () => {
+    const fontBytes = bundledFonts['ShareTechMono-Regular.ttf'];
+    const wavBytes = synthesizeSlotWav('tap', { mode: 'synth', preset: 'soft-wood', pitch: 1, decay: 0.25, volume: 0.6 });
+    const extZip = zipSync({
+      'ext-studio/theme.json': enc.encode(JSON.stringify({
+        api: 1,
+        id: 'ext-studio',
+        name: 'External Studio',
+        version: '2.0.0',
+        author: 'External Author',
+        license: 'SEE LICENSE',
+        accent: '217, 138, 64',
+        lightSide: true,
+        lightBase: 'white',
+        preview: 'images/preview.svg',
+        css: ['theme.css'],
+        lightCss: ['theme-light.css'],
+        fonts: [{ family: 'Ext Mono', src: 'fonts/ext-mono.ttf', weight: '400', style: 'normal' }],
+        sounds: { tap: 'sounds/tap.wav' },
+        locales: ['de'],
+      })),
+      'ext-studio/theme.css': enc.encode('html[data-theme="custom:ext-studio"] { --bg: #11151C; --text: #EDF1F5; background-image: url("images/bg.svg"); }'),
+      'ext-studio/theme-light.css': enc.encode('html[data-theme="custom:ext-studio"][data-theme-side="light"] { --bg: #ECE6DA; --text: #1F242B; }'),
+      'ext-studio/images/bg.svg': enc.encode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#11151C"/></svg>'),
+      'ext-studio/images/preview.svg': enc.encode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60"><rect width="100" height="60" fill="#11151C"/></svg>'),
+      'ext-studio/fonts/ext-mono.ttf': fontBytes,
+      'ext-studio/sounds/tap.wav': wavBytes,
+      'ext-studio/locales/de.json': enc.encode(JSON.stringify({ name: 'Externes Studio' })),
+      'ext-studio/LICENSE': enc.encode('Custom test license text'),
+    });
+
+    const imported = importThemeZip(extZip);
+    expect(imported.rawExternalImport).toBe(true);
+    expect(imported.recipe.meta.locales.de?.name).toBe('Externes Studio');
+    expect(imported.recipe.palette.light.bg).toBe('#ECE6DA');
+
+    const recompiled = compileThemePackageFiles(imported.recipe, imported.assets, bundledFonts, true);
+    expect(recompiled.files['images/bg.svg']).toBeDefined();
+    expect(recompiled.files['fonts/ext-mono.ttf']).toBeDefined();
+    expect(recompiled.files['sounds/tap.wav']).toBeDefined();
+    expect(recompiled.files['LICENSE']).toBeDefined();
+    expect(recompiled.files['locales/de.json']).toBeDefined();
+
+    const report = validateThemePackage(recompiled.files);
+    expect(report.errors).toEqual([]);
+    expect(report.warnings).toEqual([]);
+    expect(report.ok).toBe(true);
+  });
+
+  it('imports real PhoneBox Atelier reference theme cleanly when present on disk', () => {
+    const atelierDir = 'T:\\Dev\\phonebox\\docs\\examples\\themes\\atelier';
+    if (!fs.existsSync(atelierDir)) return;
+
+    const entries: Record<string, Uint8Array> = {};
+    const walk = (dir: string, relBase: string) => {
+      for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, item.name);
+        const rel = relBase ? `${relBase}/${item.name}` : item.name;
+        if (item.isDirectory()) walk(full, rel);
+        else entries[`atelier/${rel}`] = new Uint8Array(fs.readFileSync(full));
+      }
+    };
+    walk(atelierDir, '');
+    const atelierZip = zipSync(entries);
+    const imported = importThemeZip(atelierZip);
+    expect(imported.recipe.meta.id).toBe('atelier');
+    expect(imported.recipe.lightSide).toBe(true);
+
+    const recompiled = compileThemePackageFiles(imported.recipe, imported.assets, bundledFonts, true);
+    const report = validateThemePackage(recompiled.files);
+    expect(report.errors).toEqual([]);
+    expect(report.warnings).toEqual([]);
+    expect(report.ok).toBe(true);
   });
 });

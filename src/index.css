@@ -84,3 +84,12 @@ input[type="range"].studio-range::-webkit-slider-thumb:hover {
   background-size: 12px 12px;
   background-position: 0 0, 0 6px, 6px -6px, -6px 0;
 }
+
+/* Hide scrollbars on compact horizontal tab/QA strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

@@ -1,10 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Desktop,
-  Moon,
   ShieldWarning,
   SlidersHorizontal,
-  Sun,
 } from '@phosphor-icons/react';
 import { compileThemePackageFiles } from './engine/compileCss';
 import { getPresetCopy } from './engine/presets';
@@ -15,6 +13,7 @@ import {
   ThemeRecipe,
   cloneRecipe,
 } from './engine/recipe';
+import { buildShareUrl, decodeShareHash, encodeShareHash } from './engine/shareLink';
 import { validateThemePackage } from './engine/validatePackage';
 import { exportThemeZip, importThemeZip, saveThemeToDirectory } from './engine/zipIO';
 import { PreflightBar } from './components/PreflightBar';
@@ -24,6 +23,7 @@ import { TopBar } from './components/TopBar';
 import {
   PreviewPage,
   PreviewQaState,
+  PreviewSideMode,
   PreviewViewport,
   StudioTab,
 } from './components/studioTypes';
@@ -40,23 +40,30 @@ import { TypographyPanel } from './components/panels/TypographyPanel';
 const STORAGE_KEY = 'pb-studio-recipe-v1';
 const MAX_HISTORY = 40;
 
-function loadInitialRecipe(): ThemeRecipe {
+function loadInitialRecipe(): { recipe: ThemeRecipe; fromShare: boolean } {
+  try {
+    const shared = decodeShareHash(window.location.hash);
+    if (shared) return { recipe: shared, fromShare: true };
+  } catch {
+    // ignore invalid hash
+  }
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as ThemeRecipe;
       if (parsed && parsed.studioVersion === 1 && parsed.meta && parsed.palette) {
-        return parsed;
+        return { recipe: parsed, fromShare: false };
       }
     }
   } catch {
     // ignore corrupt storage
   }
-  return getPresetCopy(0);
+  return { recipe: getPresetCopy(0), fromShare: false };
 }
 
 export const App: React.FC = () => {
-  const [recipe, setRecipe] = useState<ThemeRecipe>(loadInitialRecipe);
+  const initial = useMemo(() => loadInitialRecipe(), []);
+  const [recipe, setRecipe] = useState<ThemeRecipe>(initial.recipe);
   const [past, setPast] = useState<ThemeRecipe[]>([]);
   const [future, setFuture] = useState<ThemeRecipe[]>([]);
   const [assets, setAssets] = useState<AssetLibrary>({});
@@ -64,7 +71,7 @@ export const App: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<StudioTab>('presets');
   const [activePage, setActivePage] = useState<PreviewPage>('home');
-  const [side, setSide] = useState<'dark' | 'light'>('dark');
+  const [sideMode, setSideMode] = useState<PreviewSideMode>('dark');
   const [qa, setQa] = useState<PreviewQaState>({
     eInk: false,
     noShadows: false,
@@ -75,7 +82,9 @@ export const App: React.FC = () => {
     metricLoad: 48,
     viewport: 'phone',
   });
-  const [toast, setToast] = useState<{ msg: string; isError: boolean } | null>(null);
+  const [toast, setToast] = useState<{ msg: string; isError: boolean } | null>(() =>
+    initial.fromShare ? { msg: `Loaded shared theme: "${initial.recipe.meta.name}"`, isError: false } : null,
+  );
 
   const showToast = useCallback((msg: string, isError = false) => {
     setToast({ msg, isError });
@@ -179,10 +188,10 @@ export const App: React.FC = () => {
         setFuture([]);
         setRecipe(res.recipe);
         setAssets(res.assets);
-        if (!res.recipe.lightSide) setSide('dark');
+        if (!res.recipe.lightSide) setSideMode('dark');
         showToast(
           res.rawExternalImport
-            ? `Imported "${res.recipe.meta.name}" (raw CSS loaded into Pro CSS).`
+            ? `Imported "${res.recipe.meta.name}" (assets preserved; raw CSS in Pro CSS).`
             : `Imported "${res.recipe.meta.name}" — ready to edit visually.`,
         );
       } catch (err) {
@@ -240,6 +249,25 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleShareLink = async () => {
+    try {
+      const hash = encodeShareHash(recipe);
+      const url = buildShareUrl(recipe);
+      window.history.replaceState(null, '', hash);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      }
+      const hasCustomBinaries = Object.keys(assets).length > 0;
+      showToast(
+        hasCustomBinaries
+          ? 'Share link copied! (Note: custom uploaded files stay local — share the .zip to include them.)'
+          : 'Shareable theme link copied to clipboard!',
+      );
+    } catch {
+      showToast('Updated URL hash — copy the link from your address bar.', false);
+    }
+  };
+
   const handleAddAsset = (asset: StoredAsset) => {
     setAssets((prev) => ({ ...prev, [asset.id]: asset }));
   };
@@ -252,7 +280,9 @@ export const App: React.FC = () => {
     });
   };
 
-  const effectiveSide: 'dark' | 'light' = side === 'light' && recipe.lightSide ? 'light' : 'dark';
+  const effectiveSideMode: PreviewSideMode = recipe.lightSide ? sideMode : 'dark';
+  const editSide: 'dark' | 'light' = effectiveSideMode === 'light' ? 'light' : 'dark';
+  const handleEditSideChange = (nextSide: 'dark' | 'light') => setSideMode(nextSide);
 
   const renderPanel = () => {
     switch (activeTab) {
@@ -265,15 +295,15 @@ export const App: React.FC = () => {
               setPast((p) => [...p.slice(-(MAX_HISTORY - 1)), recipe]);
               setFuture([]);
               setRecipe(next);
-              if (!next.lightSide) setSide('dark');
+              if (!next.lightSide) setSideMode('dark');
               showToast(`Applied "${next.meta.name}" template.`);
             }}
           />
         );
       case 'colors':
-        return <ColorsPanel recipe={recipe} side={effectiveSide} onSideChange={setSide} onUpdate={updateRecipe} />;
+        return <ColorsPanel recipe={recipe} side={editSide} onSideChange={handleEditSideChange} onUpdate={updateRecipe} />;
       case 'cards':
-        return <CardsPanel recipe={recipe} side={effectiveSide} onUpdate={updateRecipe} />;
+        return <CardsPanel recipe={recipe} side={editSide} onUpdate={updateRecipe} />;
       case 'meters':
         return <MetersPanel recipe={recipe} onUpdate={updateRecipe} />;
       case 'typography':
@@ -292,8 +322,8 @@ export const App: React.FC = () => {
           <BackdropsPanel
             recipe={recipe}
             assets={assets}
-            side={effectiveSide}
-            onSideChange={setSide}
+            side={editSide}
+            onSideChange={handleEditSideChange}
             onUpdate={updateRecipe}
             onAddAsset={handleAddAsset}
             onRemoveAsset={handleRemoveAsset}
@@ -319,7 +349,7 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#0f1115] text-[#edf1f5]">
+    <div className="h-[100dvh] w-screen flex flex-col overflow-hidden bg-[#0f1115] text-[#edf1f5]">
       <TopBar
         themeName={recipe.meta.name}
         canUndo={past.length > 0}
@@ -332,28 +362,26 @@ export const App: React.FC = () => {
           setFuture([]);
           setRecipe(getPresetCopy(0));
           setAssets({});
-          setSide('dark');
+          setSideMode('dark');
           showToast('Reset to Obsidian Studio.');
         }}
+        onShareLink={handleShareLink}
         onImportZip={handleImportFile}
         onExportZip={handleExportZip}
         onSaveFolder={handleSaveFolder}
       />
 
-      <div className="flex-1 min-h-0 flex overflow-hidden">
-        <Sidebar activeTab={activeTab} onTabChange={setActiveTab}>
-          {renderPanel()}
-        </Sidebar>
-
-        <main className="flex-1 min-w-0 flex flex-col min-h-0">
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+        <main className="h-[44vh] min-h-[240px] lg:h-auto lg:flex-1 shrink-0 lg:shrink min-w-0 flex flex-col min-h-0">
           {/* Preview Page & QA Toolbar */}
-          <div className="shrink-0 min-h-11 px-3 py-1.5 border-b border-[#262c3a] bg-[#13161d] flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1">
+          <div className="shrink-0 px-2.5 py-1.5 border-b border-[#262c3a] bg-[#13161d] flex items-center lg:flex-wrap justify-between gap-x-2 gap-y-1.5 overflow-x-auto lg:overflow-x-visible no-scrollbar">
+            <div className="flex items-center gap-1 shrink-0">
               {([
                 { id: 'home', label: 'Home' },
                 { id: 'system', label: 'System' },
                 { id: 'sessions', label: 'AI Sessions' },
                 { id: 'deck', label: 'Control Deck' },
+                { id: 'extras', label: 'Desk & Extras' },
               ] as Array<{ id: PreviewPage; label: string }>).map((p) => (
                 <button
                   key={p.id}
@@ -370,22 +398,30 @@ export const App: React.FC = () => {
               ))}
             </div>
 
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="flex items-center gap-1.5 shrink-0">
               {recipe.lightSide ? (
-                <button
-                  type="button"
-                  onClick={() => setSide((s) => (s === 'dark' ? 'light' : 'dark'))}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] border border-[#262c3a] bg-[#1c202b] text-[#edf1f5] hover:border-[#2dd4bf] cursor-pointer"
-                >
-                  {effectiveSide === 'light' ? <Sun size={13} /> : <Moon size={13} />}
-                  {effectiveSide === 'light' ? 'Light' : 'Dark'}
-                </button>
+                <div className="inline-flex rounded-md border border-[#262c3a] bg-[#1c202b] p-0.5">
+                  {(['dark', 'light', 'split'] as PreviewSideMode[]).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setSideMode(m)}
+                      className={`px-2 py-0.5 rounded text-[10px] font-medium capitalize cursor-pointer whitespace-nowrap ${
+                        effectiveSideMode === m
+                          ? 'bg-[#2dd4bf]/20 text-[#2dd4bf]'
+                          : 'text-[#9aa6b8] hover:text-[#edf1f5]'
+                      }`}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
               ) : null}
 
               <button
                 type="button"
                 onClick={() => setQa((q) => ({ ...q, showApproval: !q.showApproval }))}
-                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] border cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] border whitespace-nowrap cursor-pointer ${
                   qa.showApproval
                     ? 'border-[#f87171] bg-[#f87171]/15 text-[#fca5a5]'
                     : 'border-[#262c3a] bg-[#1c202b] text-[#9aa6b8] hover:text-[#edf1f5]'
@@ -407,7 +443,7 @@ export const App: React.FC = () => {
                   key={toggle.key}
                   type="button"
                   onClick={() => setQa((q) => ({ ...q, [toggle.key]: !q[toggle.key] }))}
-                  className={`px-2 py-1 rounded-md text-[10px] font-medium border cursor-pointer ${
+                  className={`px-2 py-1 rounded-md text-[10px] font-medium border whitespace-nowrap cursor-pointer ${
                     qa[toggle.key]
                       ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-[#2dd4bf]'
                       : 'border-[#262c3a] bg-[#1c202b] text-[#8b96a8] hover:text-[#edf1f5]'
@@ -451,14 +487,18 @@ export const App: React.FC = () => {
             recipe={recipe}
             compiled={compiled}
             activePage={activePage}
-            side={effectiveSide}
+            sideMode={effectiveSideMode}
             qa={qa}
             onSelectTab={setActiveTab}
           />
         </main>
+
+        <Sidebar activeTab={activeTab} onTabChange={setActiveTab}>
+          {renderPanel()}
+        </Sidebar>
       </div>
 
-      <PreflightBar recipe={recipe} compiled={compiled} report={report} side={effectiveSide} />
+      <PreflightBar recipe={recipe} compiled={compiled} report={report} side={editSide} />
 
       {toast ? (
         <div

@@ -9,7 +9,9 @@ export type StudioTab =
   | 'pack'
   | 'advanced';
 
-export type PreviewPage = 'home' | 'system' | 'sessions' | 'deck';
+export type PreviewPage = 'home' | 'system' | 'sessions' | 'deck' | 'extras';
+
+export type PreviewSideMode = 'dark' | 'light' | 'split';
 
 export type PreviewViewport = 'phone' | 'portrait' | 'tablet' | 'browser';
 

@@ -840,9 +840,38 @@ export function compileThemePackageFiles(
     dialMarkerUrl = 'images/dial-marker.svg';
   }
 
-  // Preview image
+  // Carry over preserved assets from imported external theme packs (images, fonts, licenses, docs).
+  let preservedPreviewPath: string | null = null;
+  for (const asset of Object.values(assets)) {
+    if (!asset.preserveInExport) continue;
+    if (!files[asset.path]) {
+      files[asset.path] = asset.bytes;
+    }
+    if (asset.kind === 'font' && !fonts.some((f) => f.src === asset.path)) {
+      fonts.push({
+        family: asset.fontFamily || 'Custom Font',
+        src: asset.path,
+        ...(asset.fontWeight ? { weight: asset.fontWeight } : {}),
+        ...(asset.fontStyle ? { style: asset.fontStyle } : {}),
+      });
+    }
+    if (asset.id === 'ext-preview' && asset.kind === 'image') {
+      preservedPreviewPath = asset.path;
+    }
+  }
+
+  // Ensure SEE LICENSE packages always ship a LICENSE file.
+  if (recipe.meta.license.trim() === 'SEE LICENSE' && !files['LICENSE']) {
+    files['LICENSE'] = enc.encode(
+      `License information for ${recipe.meta.name}\n\nAuthor: ${recipe.meta.author}\n`,
+    );
+  }
+
+  // Preview image (keep imported external pack preview if preserved).
   const previewSvg = generatePreviewSvg(recipe);
-  files['images/preview.svg'] = enc.encode(previewSvg);
+  if (!preservedPreviewPath) {
+    files['images/preview.svg'] = enc.encode(previewSvg);
+  }
 
   // Sounds
   const sounds: Record<string, string> = {};
@@ -899,7 +928,7 @@ export function compileThemePackageFiles(
     lightSide: recipe.lightSide,
     lightBase: recipe.lightSide ? recipe.lightBase : 'none',
     pagerFadeMs: Math.max(0, Math.min(1000, Math.round(recipe.meta.pagerFadeMs))),
-    preview: 'images/preview.svg',
+    preview: preservedPreviewPath || 'images/preview.svg',
     css: ['theme.css'],
     ...(recipe.lightSide ? { lightCss: ['theme-light.css'] } : {}),
     ...(fonts.length ? { fonts } : {}),

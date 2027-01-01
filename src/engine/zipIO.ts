@@ -92,7 +92,12 @@ export function importThemeZip(zipBytes: Uint8Array): ImportResult {
   const recipeRe = new RegExp(`/\\*\\s*${STUDIO_RECIPE_TAG.replace(':', '\\:')}\\s+([A-Za-z0-9+/=]+)\\s*\\*/`);
   const match = recipeRe.exec(combinedDark);
 
-  const registerAsset = (id: string, path: string, kind: StoredAsset['kind'], fontFamily?: string) => {
+  const registerAsset = (
+    id: string,
+    path: string,
+    kind: StoredAsset['kind'],
+    extra?: Partial<Pick<StoredAsset, 'fontFamily' | 'fontWeight' | 'fontStyle' | 'preserveInExport'>>,
+  ) => {
     if (!files[path]) return;
     assets[id] = {
       id,
@@ -101,7 +106,7 @@ export function importThemeZip(zipBytes: Uint8Array): ImportResult {
       mime: guessMime(path),
       bytes: files[path],
       kind,
-      fontFamily,
+      ...extra,
     };
   };
 
@@ -127,18 +132,18 @@ export function importThemeZip(zipBytes: Uint8Array): ImportResult {
       for (const f of manifest.fonts as Array<{ family?: string; src?: string }>) {
         if (!f.src) continue;
         if (parsed.typography.customDisplayFontId && f.src.includes('custom-display')) {
-          registerAsset(parsed.typography.customDisplayFontId, f.src, 'font', f.family);
+          registerAsset(parsed.typography.customDisplayFontId, f.src, 'font', { fontFamily: f.family });
         } else if (parsed.typography.customMonoFontId && f.src.includes('custom-mono')) {
-          registerAsset(parsed.typography.customMonoFontId, f.src, 'font', f.family);
+          registerAsset(parsed.typography.customMonoFontId, f.src, 'font', { fontFamily: f.family });
         } else if (parsed.typography.customUiFontId && f.src.includes('custom-ui')) {
-          registerAsset(parsed.typography.customUiFontId, f.src, 'font', f.family);
+          registerAsset(parsed.typography.customUiFontId, f.src, 'font', { fontFamily: f.family });
         }
       }
     }
     return { recipe: parsed, assets, rawExternalImport: false, warnings };
   }
 
-  // External hand-crafted pack import: load metadata, extracted palette vars, and raw CSS.
+  // External hand-crafted pack import: load metadata, extracted palette vars, all preserved assets, locales, and raw CSS.
   const recipe = cloneRecipe(STARTER_PRESETS[0]);
   recipe.meta.id = typeof manifest.id === 'string' ? manifest.id : recipe.meta.id;
   recipe.meta.name = typeof manifest.name === 'string' ? manifest.name : recipe.meta.name;
@@ -149,43 +154,98 @@ export function importThemeZip(zipBytes: Uint8Array): ImportResult {
   recipe.meta.homepage = typeof manifest.homepage === 'string' ? manifest.homepage : '';
   recipe.meta.minPhoneBox = typeof manifest.minPhoneBox === 'string' ? manifest.minPhoneBox : '';
   recipe.meta.pagerFadeMs = typeof manifest.pagerFadeMs === 'number' ? manifest.pagerFadeMs : 180;
+  recipe.meta.locales = {};
   recipe.lightSide = manifest.lightSide === true;
   recipe.lightBase = manifest.lightBase === 'none' ? 'none' : 'white';
 
+  const applyVars = (srcCss: string, side: 'dark' | 'light') => {
+    const bg = parseColorVar(extractCssVar(srcCss, 'bg'));
+    if (bg) recipe.palette[side].bg = bg;
+    const text = parseColorVar(extractCssVar(srcCss, 'text'));
+    if (text) recipe.palette[side].text = text;
+    const muted = parseColorVar(extractCssVar(srcCss, 'muted'));
+    if (muted) recipe.palette[side].muted = muted;
+    const accent = parseColorVar(extractCssVar(srcCss, 'ambient')) || parseColorVar(extractCssVar(srcCss, 'signal'));
+    if (accent) recipe.palette[side].accent = accent;
+    const ok = parseColorVar(extractCssVar(srcCss, 'ok'));
+    if (ok) recipe.palette[side].ok = ok;
+    const warn = parseColorVar(extractCssVar(srcCss, 'warn'));
+    if (warn) recipe.palette[side].warn = warn;
+    const err = parseColorVar(extractCssVar(srcCss, 'err'));
+    if (err) recipe.palette[side].err = err;
+  };
+
   const acc = parseColorVar(typeof manifest.accent === 'string' ? manifest.accent : null);
   if (acc) recipe.palette.dark.accent = acc;
-  const bg = parseColorVar(extractCssVar(combinedDark, 'bg'));
-  if (bg) recipe.palette.dark.bg = bg;
-  const text = parseColorVar(extractCssVar(combinedDark, 'text'));
-  if (text) recipe.palette.dark.text = text;
-  const muted = parseColorVar(extractCssVar(combinedDark, 'muted'));
-  if (muted) recipe.palette.dark.muted = muted;
-  const ok = parseColorVar(extractCssVar(combinedDark, 'ok'));
-  if (ok) recipe.palette.dark.ok = ok;
-  const warn = parseColorVar(extractCssVar(combinedDark, 'warn'));
-  if (warn) recipe.palette.dark.warn = warn;
-  const err = parseColorVar(extractCssVar(combinedDark, 'err'));
-  if (err) recipe.palette.dark.err = err;
+  applyVars(combinedDark, 'dark');
+  if (recipe.lightSide && combinedLight) applyVars(combinedLight, 'light');
 
+  // Avoid duplicating Studio ornaments or bundled fonts over hand-crafted packs.
   recipe.backdrop.dark.kind = 'none';
   recipe.backdrop.light.kind = 'none';
+  recipe.cards.ornament = 'none';
+  recipe.meters.dialMarker = 'none';
+  recipe.typography.displayFont = 'system-sans';
+  recipe.typography.monoFont = 'system-mono';
+  recipe.typography.uiFont = 'system-sans';
   recipe.advancedCss.dark = combinedDark;
   recipe.advancedCss.light = combinedLight;
 
-  if (manifest.sounds && typeof manifest.sounds === 'object') {
-    for (const slot of SOUND_SLOTS) {
-      const path = (manifest.sounds as Record<string, string>)[slot];
-      if (path && files[path]) {
-        const assetId = `ext-sound-${slot}`;
-        registerAsset(assetId, path, 'sound');
-        recipe.sounds[slot] = { ...recipe.sounds[slot], mode: 'custom', customAssetId: assetId };
-      } else {
-        recipe.sounds[slot] = { ...recipe.sounds[slot], mode: 'off' };
+  // Preserve external fonts with manifest metadata.
+  const manifestFonts = Array.isArray(manifest.fonts)
+    ? (manifest.fonts as Array<{ family?: string; src?: string; weight?: string; style?: string }>)
+    : [];
+  const fontByPath = new Map(manifestFonts.filter((f) => f.src).map((f) => [f.src!, f]));
+  const manifestPreview = typeof manifest.preview === 'string' ? manifest.preview : null;
+
+  for (const relPath of Object.keys(files)) {
+    const lower = relPath.toLowerCase();
+    if (relPath === manifestPreview) {
+      registerAsset('ext-preview', relPath, 'image', { preserveInExport: true });
+    } else if (relPath.startsWith('images/')) {
+      registerAsset(`ext-img-${relPath}`, relPath, 'image', { preserveInExport: true });
+    } else if (relPath.startsWith('fonts/')) {
+      const fMeta = fontByPath.get(relPath);
+      const isFontFile = lower.endsWith('.ttf') || lower.endsWith('.woff2') || lower.endsWith('.otf');
+      registerAsset(`ext-font-${relPath}`, relPath, isFontFile ? 'font' : 'other', {
+        preserveInExport: true,
+        ...(isFontFile && fMeta?.family ? { fontFamily: fMeta.family } : {}),
+        ...(isFontFile && fMeta?.weight ? { fontWeight: fMeta.weight } : {}),
+        ...(isFontFile && (fMeta?.style === 'normal' || fMeta?.style === 'italic' || fMeta?.style === 'oblique')
+          ? { fontStyle: fMeta.style }
+          : {}),
+      });
+    } else if (relPath === 'LICENSE' || relPath === 'COPYING' || relPath === 'NOTICE' || /^ofl[^/]*\.txt$/i.test(relPath)) {
+      registerAsset(`ext-doc-${relPath}`, relPath, 'other', { preserveInExport: true });
+    } else if (relPath.startsWith('locales/') && relPath.endsWith('.json')) {
+      const code = relPath.slice('locales/'.length, -'.json'.length);
+      try {
+        const loc = JSON.parse(dec.decode(files[relPath])) as { name?: string; description?: string };
+        if (loc && typeof loc.name === 'string' && loc.name.trim()) {
+          recipe.meta.locales[code] = {
+            name: loc.name.trim(),
+            ...(typeof loc.description === 'string' && loc.description.trim() ? { description: loc.description.trim() } : {}),
+          };
+        }
+      } catch {
+        // ignore invalid locale file
       }
     }
   }
 
-  warnings.push('Imported external pack: metadata and raw CSS loaded into Advanced CSS for editing.');
+  for (const slot of SOUND_SLOTS) {
+    const soundsMap = (manifest.sounds && typeof manifest.sounds === 'object' ? manifest.sounds : {}) as Record<string, string>;
+    const path = soundsMap[slot];
+    if (path && files[path]) {
+      const assetId = `ext-sound-${slot}`;
+      registerAsset(assetId, path, 'sound');
+      recipe.sounds[slot] = { ...recipe.sounds[slot], mode: 'custom', customAssetId: assetId };
+    } else {
+      recipe.sounds[slot] = { ...recipe.sounds[slot], mode: 'off' };
+    }
+  }
+
+  warnings.push('Imported external pack: all images, fonts, sounds, locales, and CSS were preserved for editing.');
   return { recipe, assets, rawExternalImport: true, warnings };
 }
 

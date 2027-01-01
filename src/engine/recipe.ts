@@ -203,6 +203,9 @@ export interface StoredAsset {
   bytes: Uint8Array;
   kind: 'image' | 'font' | 'sound' | 'other';
   fontFamily?: string;
+  fontWeight?: string;
+  fontStyle?: 'normal' | 'italic' | 'oblique';
+  preserveInExport?: boolean;
 }
 
 export type AssetLibrary = Record<string, StoredAsset>;
